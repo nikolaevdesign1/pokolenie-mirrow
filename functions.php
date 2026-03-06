@@ -12,6 +12,17 @@ if ( ! defined( '_S_VERSION' ) ) {
 	define( '_S_VERSION', '1.0.0' );
 }
 
+// AmoCRM constants
+define('AMO_PIPELINE_CHILDER', 9395722);
+define('AMO_STATUS_READY_FOR_CONTACT', 83319054);
+define('AMO_STATUS_WARM_BASE', 79069438);
+define('AMO_STATUS_CLOSED_1', 142);
+define('AMO_STATUS_CLOSED_2', 143);
+define('AMO_STATUS_BRIEF_SUBMITTED', 75253982);
+define('AMO_STATUS_ACCEPTED_BRIEF', 82059750);
+define('AMO_PIPELINE_COACHES', 8955538);
+define('AMO_STATUS_NEW_LEAD', 72228746);
+
 /**
  * Sets up theme defaults and registers support for various WordPress features.
  *
@@ -224,6 +235,19 @@ function register_post_types(){
     'supports'      => ['title'],
     'capability_type' => 'post',
 ]);
+	
+	register_post_type('application_coaches', [
+    'labels' => [
+        'name'          => 'Заявки наставников',
+        'singular_name' => 'Заявка наставников',
+    ],
+    'public'        => false,
+    'show_ui'       => true,
+    'show_in_menu'  => true,
+    'menu_icon'     => 'dashicons-clipboard',
+    'supports'      => ['title'],
+    'capability_type' => 'post',
+]);
 
 }
 
@@ -264,10 +288,23 @@ add_action( 'widgets_init', 'pokolenie_widgets_init' );
  * Enqueue scripts and styles.
  */
 function pokolenie_scripts() {
-	wp_enqueue_style( 'pokolenie-style', get_stylesheet_uri(), array(), _S_VERSION );
+
+	wp_enqueue_style(
+		'pokolenie-style',
+		get_stylesheet_uri(),
+		array(),
+		filemtime( get_stylesheet_directory() . '/style.css' )
+	);
+
 	wp_style_add_data( 'pokolenie-style', 'rtl', 'replace' );
 
-	wp_enqueue_script( 'pokolenie-navigation', get_template_directory_uri() . '/js/navigation.js', array(), _S_VERSION, true );
+	wp_enqueue_script(
+		'pokolenie-navigation',
+		get_template_directory_uri() . '/js/navigation.js',
+		array(),
+		filemtime( get_template_directory() . '/js/navigation.js' ),
+		true
+	);
 
 	if ( is_singular() && comments_open() && get_option( 'thread_comments' ) ) {
 		wp_enqueue_script( 'comment-reply' );
@@ -348,110 +385,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 
 
-function popup_zoom_form_handler() {
-    if (!(isset($_POST['save_data']) && is_user_logged_in())) {
-        return;
-    }
+require_once get_template_directory() . '/services/member-brief-service.php';
 
-    $user_id  = get_current_user_id();
-    $user_key = 'user_' . $user_id;
 
-    // Получаем текущие значения
-    $existing_group    = get_field('user', $user_key) ?: [];
-    $existing_guardian = get_field('guardian', $user_key) ?: [];
 
-    // -----------------------
-    // ТЕКСТОВЫЕ ПОЛЯ USER
-    // -----------------------
-    $user_map = [
-        'name'     => 'name',
-        'phone'    => 'phone',
-        'date'     => 'birthday',
-        'telegram' => 'telegram',
-        'vk'       => 'vk',
-        'city'     => 'city',
-        'email'    => 'email',
-    ];
 
-    foreach ($user_map as $post_key => $acf_key) {
-        if (isset($_POST[$post_key])) {
-            $existing_group[$acf_key] = sanitize_text_field($_POST[$post_key]);
-        }
-    }
 
-    // -----------------------
-    // ТЕКСТОВЫЕ ПОЛЯ GUARDIAN
-    // -----------------------
-    $guardian_map = [
-        'guardian_name'  => 'name',
-        'guardian_phone' => 'phone',
-        'guardian_email' => 'email',
-    ];
-    foreach ($guardian_map as $post_key => $acf_key) {
-        if (isset($_POST[$post_key])) {
-            $existing_guardian[$acf_key] = sanitize_text_field($_POST[$post_key]);
-        }
-    }
 
-    // -----------------------
-    // ФАЙЛЫ
-    // -----------------------
-    require_once ABSPATH . 'wp-admin/includes/file.php';
-    require_once ABSPATH . 'wp-admin/includes/media.php';
-    require_once ABSPATH . 'wp-admin/includes/image.php';
 
-    // --- Passport ---
-    if (!empty($_FILES['passport-file']['name'])) {
-        // загружаем новый файл
-        $attachment_id = media_handle_upload('passport-file', $user_id);
-        if (!is_wp_error($attachment_id)) {
-            $existing_group['passport'] = $attachment_id;
-        }
-    } elseif (!empty($_POST['passport-file-delete']) && $_POST['passport-file-delete'] === '1') {
-        // удаляем файл
-        $existing_group['passport'] = null;
-    } elseif (!empty($_POST['passport_current'])) {
-        // оставляем старый файл, если ничего не меняли
-        $attachment_id = attachment_url_to_postid(esc_url_raw($_POST['passport_current']));
-        if ($attachment_id) {
-            $existing_group['passport'] = $attachment_id;
-        }
-    }
 
-    // --- Child Doc ---
-    if (!empty($_FILES['passport-reg-file']['name'])) {
-        $attachment_id = media_handle_upload('passport-reg-file', $user_id);
-        if (!is_wp_error($attachment_id)) {
-            $existing_group['child_doc'] = $attachment_id;
-        }
-    } elseif (!empty($_POST['passport-reg-file-delete']) && $_POST['passport-reg-file-delete'] === '1') {
-        $existing_group['child_doc'] = null;
-    } elseif (!empty($_POST['passport-reg-current'])) {
-        $attachment_id = attachment_url_to_postid(esc_url_raw($_POST['passport-reg-current']));
-        if ($attachment_id) {
-            $existing_group['child_doc'] = $attachment_id;
-        }
-    }
 
-    // -----------------------
-    // СОХРАНЕНИЕ ВСЕГО
-    // -----------------------
-    update_field('user', $existing_group, $user_key);
-    update_field('guardian', $existing_guardian, $user_key);
 
-    // -----------------------
-    // Обновление email WP-пользователя
-    // -----------------------
-    if (!empty($_POST['email']) && is_email($_POST['email'])) {
-        wp_update_user([
-            'ID' => $user_id,
-            'user_email' => sanitize_email($_POST['email']),
-        ]);
-    }
 
-    wp_redirect(home_url('/бриф/?saved=1'));
-    exit;
-}
 
 
 
@@ -460,505 +405,6 @@ function popup_zoom_form_handler() {
 
 
 
-
-
-
-add_action('template_redirect', 'popup_zoom_form_handler');
-
-
-function get_age( $birthday ){
-	$diff = date( 'Ymd' ) - date( 'Ymd', strtotime($birthday) );
-	return substr( $diff, 0, -4 );
-}
-
-function GetUserData($userID = false) {
-
-	if(!$userID) $userID = get_current_user_id();
-	if(!$userID) return false;
-
-	return [
-		'main' => [
-			'name' => get_field('name', 'user_'.$userID),
-			'is_old' => get_field('is_old', 'user_'.$userID),
-			'status' => get_field('status', 'user_'.$userID),
-			'amo_id' => get_field('amo_id', 'user_'.$userID)
-		],
-		'guardian' => get_field('guardian', 'user_'.$userID),
-		'user' => get_field('user', 'user_'.$userID),
-		'data' => get_field('data', 'user_'.$userID),
-	];
-
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-function getCustomUserFields() {
-
-	$result = [];
-
-	$fields = acf_get_fields(993);
-
-	foreach($fields as $k => $field) {
-		if($field['type'] != 'group') continue;
-		$result[$field['name']] = $field;
-	}
-
-	return $result;
-
-}
-
-add_action('template_redirect', function() {
-    if ( isset($_POST['submit_brief']) && is_user_logged_in() ) {
-        
-        $notesModifiedFields = "";
-        
-        $user_id = get_current_user_id();
-
-        // Берём текущие значения группы "date"
-        $date_group = get_field('data', 'user_' . $user_id);
-        
-        $sendAMO = false;
-        if($date_group['formentor'] != sanitize_text_field($_POST['formentor'])){
-            $sendAMO = true;
-        }
-
-        if ( !is_array($date_group) ) {
-            $date_group = [];
-        }
-
-        // Сохраняем formentor
-        if ( isset($_POST['formentor']) ) {
-            $date_group['formentor'] = sanitize_text_field($_POST['formentor']);
-        }
-        
-        $allFields = GetCustomUserFields();
-
-        // Сохраняем вопросы question_2 ... question_15
-        for ($i = 2; $i <= 15; $i++) {
-            $field_name = 'question_' . $i;
-            if ( isset($_POST[$field_name]) ) {
-                if($date_group[$field_name] != sanitize_text_field($_POST[$field_name])){
-                    $itemLabel = '';
-                    foreach($allFields['data']['sub_fields'] as $fieldItem){
-                        if($fieldItem['name'] == $field_name){
-                            $itemLabel = $fieldItem['label'];
-                        }
-                    }
-                    $notesModifiedFields .= "Изменено поле (".$itemLabel.") \nСтарое значение: ".$date_group[$field_name]." \nНовое значение: ".sanitize_text_field($_POST[$field_name])."\n\n____________________________\n\n";
-                }
-                $date_group[$field_name] = sanitize_text_field($_POST[$field_name]);
-            }
-        }
-
-        // Системное поле
-        $date_group['системное_поле'] = '123';
-
-        // Обновляем всю группу
-        update_field('data', $date_group, 'user_' . $user_id);
-        update_field('status', 'step1', 'user_'.get_current_user_id());
-        
-		
-		
-		
-		
-	////Сохранение заявки в пост старт
-	$is_first_application = empty($has_previous_applications);
-$application_type = $is_first_application ? 'new' : 'update';
-
-// Берём ФИО пользователя из ACF user
-$user_group = get_field('user', 'user_' . $user_id);
-$user_name  = $user_group['name'] ?? '';
-
-// Берём наставника из ACF user
-$data_group_user = get_field('data', 'user_' . $user_id);
-$mentor_name     = $data_group_user['formentor'] ?? '';
-
-// Создаём НОВУЮ заявку ВСЕГДА
-$application_id = wp_insert_post([
-    'post_type'   => 'application',
-    'post_status' => 'publish',
-    'post_title'  =>
-        ($is_first_application ? 'Новая заявка' : 'Обновление заявки')
-        . ' — ' . $user_name
-        . ' — ' . current_time('d.m.Y H:i'),
-]);
-
-if ( ! is_wp_error($application_id) && $application_id ) {
-
-    // === Служебные поля ===
-    update_post_meta($application_id, 'app_user', $user_name); // ТЕКСТ
-    update_post_meta($application_id, 'application_type', $application_type);
-    update_post_meta($application_id, 'created_at', current_time('mysql'));
-
-    // === Контакты (из ACF user) ===
-    update_post_meta($application_id, 'phone', $user_group['phone'] ?? '');
-    update_post_meta($application_id, 'email', $user_group['email'] ?? '');
-
-    // === Наставник (ТЕКСТ, не ID) ===
-    update_post_meta($application_id, 'coach', $mentor_name);
-
-    // === Вопросы 3–15 (из $date_group формы) ===
-    for ( $i = 3; $i <= 15; $i++ ) {
-        $key = 'question_' . $i;
-        if ( ! empty($date_group[$key]) ) {
-            update_post_meta(
-                $application_id,
-                $key,
-                sanitize_textarea_field($date_group[$key])
-            );
-        }
-    }
-
-    // === Уведомление ===
-    wp_mail(
-        get_option('admin_email'),
-        $is_first_application ? 'Новая заявка' : 'Обновление заявки',
-        $is_first_application
-            ? 'Поступила новая заявка от ' . $user_name
-            : 'Пользователь отправил обновление заявки: ' . $user_name
-    );
-}
-
-		
-	////Сохранение заявки в пост финиш
-		
-		
-		
-		
-		
-		
-		
-		
-        $userData = GetUserData();
-        
-        if(!$sendAMO && $notesModifiedFields && $userData['main']['amo_id']){
-            require_once $_SERVER['DOCUMENT_ROOT'].'/amo/AmoClassEA.php';
-            
-            $AmoEA = new AmoClassEA();
-            
-            $clearedPhone = preg_replace('/[^0-9]/', '', $userData['user']['phone']);
-
-            $AmoParams = [
-                'amo_id' => $userData['main']['amo_id'],
-                'phone' => $clearedPhone,
-                'first_name' => trim($userData['user']['name']),
-                'custom_fields_values' => [
-                    [
-                        'field_id' => 173425,
-                        'values' => [
-                            [
-                                'value' => $clearedPhone
-                            ]
-                        ]
-                    ],
-                    [
-                        'field_id' => 173427,
-                        'values' => [
-                            [
-                                'value' => trim($userData['user']['email'])
-                            ]
-                        ]
-                    ],
-                    [
-                        'field_id' => 495267,
-                        'values' => [
-                            [
-                                'value' => trim($userData['user']['telegram'])
-                            ]
-                        ]
-                    ],
-                    [
-                        'field_id' => 536525,
-                        'values' => [
-                            [
-                                'value' => trim($userData['user']['vk'])
-                            ]
-                        ]
-                    ],
-                    [
-                        'field_id' => 495259,
-                        'values' => [
-                            [
-                                'value' => trim($userData['user']['name'])
-                            ]
-                        ]
-                    ],
-                    [
-                        'field_id' => 495257,
-                        'values' => [
-                            [
-                                'value' => trim($userData['data']['formentor'])
-                            ]
-                        ]
-                    ],
-                    [
-                        'field_id' => 495263,
-                        'values' => [
-                            [
-                                'value' => trim($userData['user']['birthday'])
-                            ]
-                        ]
-                    ],
-                    [
-                        'field_id' => 528891, // возраст
-                        'values' => [
-                            [
-                                'value' => get_age($userData['user']['birthday'])
-                            ]
-                        ]
-                    ],
-                    [
-                        'field_id' => 528903, // Город проживания
-                        'values' => [
-                            [
-                                'value' => trim($userData['user']['city'])
-                            ]
-                        ]
-                    ],
-                    [
-                        'field_id' => 495265,
-                        'values' => [
-                            [
-                                'value' => trim($userData['data']['question_2'])
-                            ]
-                        ]
-                    ],
-                    [
-                        'field_id' => 531033,
-                        'values' => [
-                            [
-                                'value' => trim($userData['data']['question_3'])
-                            ]
-                        ]
-                    ],
-                    /*[
-                        'field_id' => 531035,
-                        'values' => [
-                            [
-                                'value' => trim($userData['data']['found_name'])
-                            ]
-                        ]
-                    ],*/
-                ],
-                'note' => $notesModifiedFields
-            ];
-
-            $leadAdd = $AmoEA->EditedContact($AmoParams);
-
-            $editedLead = $AmoEA->EditedLead([[
-                'id'=>(int)$userData['main']['amo_id'],
-                'status_id'=>(int)'75253982',
-                'pipeline_id' => (int)'9395722',
-                'tags_to_add'=>[['name'=>'Пользователь отредактировал данные']],
-            ]]);
-        
-        } else if(!$userData['main']['amo_id'] || $sendAMO) {
-            require_once $_SERVER['DOCUMENT_ROOT'].'/amo/AmoClassEA.php';
-            
-            $AmoEA = new AmoClassEA();
-
-            $noteToAmo = "ФИО: ".$userData['main']['name']."\nЕсть 18 лет: ".(($userData['main']['is_old'] == 'yes') ? 'Да' : 'Нет')."\n\n";
-            foreach($userData as $k => $items) {
-                if($k == 'main') continue;
-                if($k == 'guardian' && !$userData['guardian']['phone']) continue;
-                if($k == 'guardian') {
-                    $noteToAmo .= "ОПЕКУН:\n\n";
-                }
-                if($k == 'user') {
-                    $noteToAmo .= "УЧЕНИК:\n\n";
-                }
-                if($k == 'data') {
-                    $noteToAmo .= "АНКЕТА:\n\n";
-                }
-                foreach($items as $itemKey => $itemValue) {
-                    $itemLabel = $itemKey;
-                    if($allFields[$k]) {
-                        foreach($allFields[$k]['sub_fields'] as $field) {
-                            if($field['name'] == $itemKey) {
-                                $itemLabel = $field['label'];
-                            }
-                        }
-                    }
-                    $noteToAmo .= $itemLabel.":\n".$itemValue."\n\n";
-                }
-                $noteToAmo .= "____________________________\n\n";
-            }
-
-            if($userData['main']['amo_id']){
-                $noteToAmo .= "Предыдущая заявка:\nhttps://mainpokolenie.amocrm.ru/leads/detail/".$userData['main']['amo_id']."\n\n";
-                $noteToAmo .= "____________________________\n\n";
-            }
-
-            $clearedPhone = preg_replace('/[^0-9]/', '', $userData['user']['phone']);
-
-            $AmoParams = array(
-                'responsible_user_id' => '11857690',
-                'leads' => array(
-                    'title' => 'Новый лид с сайта',
-                    'pipeline_id' => '9395722',
-                    'status_id' => '75253982',
-                    //'custom_fields_values' => [],
-                    'tags' => [
-                        ['name' => trim($userData['data']['formentor'])],
-                        ['name' => trim($userData['data']['city'])]
-                    ]
-                ),
-                'contacts' => array(
-                    'first_name' => trim($userData['user']['name']),
-                    'custom_fields_values' => [
-                        [
-                            'field_id' => 173425,
-                            'values' => [
-                                [
-                                    'value' => $clearedPhone
-                                ]
-                            ]
-                        ],
-                        [
-                            'field_id' => 173427,
-                            'values' => [
-                                [
-                                    'value' => trim($userData['user']['email'])
-                                ]
-                            ]
-                        ],
-                        [
-                            'field_id' => 495267,
-                            'values' => [
-                                [
-                                    'value' => trim($userData['user']['telegram'])
-                                ]
-                            ]
-                        ],
-                        [
-                            'field_id' => 495259,
-                            'values' => [
-                                [
-                                    'value' => trim($userData['user']['name'])
-                                ]
-                            ]
-                        ],
-                        [
-                            'field_id' => 495257,
-                            'values' => [
-                                [
-                                    'value' => trim($userData['data']['formentor'])
-                                ]
-                            ]
-                        ],
-                        [
-                            'field_id' => 495263,
-                            'values' => [
-                                [
-                                    'value' => trim($userData['user']['birthday'])
-                                ]
-                            ]
-                        ],
-                        [
-                            'field_id' => 528891, // возраст
-                            'values' => [
-                                [
-                                    'value' => get_age($userData['user']['birthday'])
-                                ]
-                            ]
-                        ],
-                        [
-                            'field_id' => 528903, // Город проживания
-                            'values' => [
-                                [
-                                    'value' => trim($userData['user']['city'])
-                                ]
-                            ]
-                        ],
-                        [
-                            'field_id' => 495265,
-                            'values' => [
-                                [
-                                    'value' => trim($userData['data']['question_2'])
-                                ]
-                            ]
-                        ],
-                        [
-                            'field_id' => 531033,
-                            'values' => [
-                                [
-                                    'value' => trim($userData['data']['question_3'])
-                                ]
-                            ]
-                        ],
-                        [
-                            'field_id' => 531035,
-                            'values' => [
-                                [
-                                    'value' => trim($userData['data']['found_name'])
-                                ]
-                            ]
-                        ],
-                    ],
-                    /*'_embedded' => [
-                        'tags' => [
-                            [
-                                'name' => trim($userData['data']['formentor']),
-                            ],
-                            [
-                                'name' => trim($userData['data']['city']),
-                            ]
-                        ]
-                    ]*/
-                ),
-                'phone' => $clearedPhone,
-                'note' => $noteToAmo
-            );
-
-            if($userData['main']['amo_id']){
-                $AmoParams['contacts']['custom_fields_values'][] = [
-                    'field_id' => 529631,
-                    'values' => [
-                        [
-                            'value' => 'https://mainpokolenie.amocrm.ru/leads/detail/'.$userData['main']['amo_id'],
-                        ]
-                    ]
-                ];
-            }
-
-            $leadAdd = $AmoEA->AddLead($AmoParams);
-            //dump($leadAdd);
-
-            if($leadAdd[0]->id) {
-                update_field('amo_id', $leadAdd[0]->id, 'user_'.get_current_user_id());
-            }
-        } else {
-            
-        }
-
-     if ( !wp_doing_ajax() ) {
-    ?>
-    <script>
-        // Открыть новую вкладку с Telegram
-       // window.open('https://t.me/Pokolenez_bot', '_blank');
-        // Перейти на страницу статуса в текущей вкладке
-        window.location.href = '<?php echo home_url('/статус/'); ?>';
-    </script>
-    <?php
-    exit;
-}
-
-		
-    }
-});
 
 
 function my_enqueue_scripts() {
@@ -1376,65 +822,22 @@ function custom_forgot_password_generate() {
     wp_send_json_success();
 }
 
-wp_enqueue_script(
-    'quiz-js',
-    get_template_directory_uri() . '/assets/js/quiz.js', // путь к твоему файлу
-    ['jquery'],
-    null,
-    true
-);
+add_action('wp_enqueue_scripts', function() {
+    wp_enqueue_script(
+        'quiz-js',
+        get_template_directory_uri() . '/assets/js/quiz.js',
+        ['jquery'],
+        filemtime(get_template_directory() . '/assets/js/quiz.js'),
+        true
+    );
 
-wp_localize_script('quiz-js', 'quiz_ajax', [
-    'ajax_url' => admin_url('admin-ajax.php'),
-]);
+    wp_localize_script('quiz-js', 'quiz_ajax', [
+        'ajax_url' => admin_url('admin-ajax.php'),
+    ]);
+});
 
-add_action('wp_ajax_send_quiz_form', 'send_quiz_form');
-add_action('wp_ajax_nopriv_send_quiz_form', 'send_quiz_form');
+// Mentor quiz service
+require_once get_template_directory() . '/services/mentor-quiz-service.php';
 
-function send_quiz_form() {
-    // Безопасность
-    if (empty($_POST)) {
-        wp_send_json_error(['message' => 'Нет данных']);
-    }
-
-    // Получаем все данные из формы
-    $fields = [
-        'ФИО' => sanitize_text_field($_POST['quiz_name'] ?? ''),
-        'Возраст' => sanitize_text_field($_POST['quiz_age'] ?? ''),
-        'Город' => sanitize_text_field($_POST['quiz_city'] ?? ''),
-        'Сколько лет в бизнесе' => sanitize_textarea_field($_POST['quiz_year'] ?? ''),
-        'Бизнесы / проекты' => sanitize_textarea_field($_POST['quiz_business'] ?? ''),
-        'Доход' => sanitize_text_field($_POST['income_range'] ?? ''),
-        'Мотивы участия' => sanitize_textarea_field($_POST['quiz_que1'] ?? ''),
-        'Темы выступлений' => sanitize_textarea_field($_POST['quiz_que2'] ?? ''),
-        'Время для проекта' => sanitize_text_field($_POST['quiz_que3'] ?? ''),
-        'Знакомые наставники' => sanitize_text_field($_POST['quiz_que4'] ?? ''),
-        'Откуда узнал' => sanitize_text_field($_POST['quiz_que5'] ?? ''),
-        'Telegram' => sanitize_text_field($_POST['quiz_que6'] ?? ''),
-        'Телефон' => sanitize_text_field($_POST['quiz_que7'] ?? ''),
-    ];
-
-    // Формируем текст письма
-    $message = "<h2>Новая анкета наставника</h2><br>";
-    foreach ($fields as $key => $value) {
-        $message .= "<b>{$key}:</b> " . nl2br($value) . "<br>";
-    }
-
-    // Отправляем письмо
-    $to = 'soldatova0220@gmail.com';
-    $subject = 'Новая анкета наставника с сайта';
-    $headers = [
-        'Content-Type: text/html; charset=UTF-8',
-        'From: Сайт Поколение <no-reply@' . $_SERVER['HTTP_HOST'] . '>'
-    ];
-
-    $mail_sent = wp_mail($to, $subject, $message, $headers);
-
-    if ($mail_sent) {
-        wp_send_json_success(['message' => 'Форма успешно отправлена!']);
-    } else {
-        wp_send_json_error(['message' => 'Ошибка при отправке письма']);
-    }
-
-    wp_die();
-}
+add_action('wp_ajax_create_initial_lead', 'mentor_quiz_create_initial_lead');
+add_action('wp_ajax_nopriv_create_initial_lead', 'mentor_quiz_create_initial_lead');

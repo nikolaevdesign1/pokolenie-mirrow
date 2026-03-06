@@ -19,7 +19,6 @@
             <div class="footer-flex">
                 <div class="footer_logo">
                     <a href = "/"><img src = "<?php the_field('логотип_подвал', 'options')?>"></a>
-                    <p>Помогаем предпринимателям выделить главное и масштабировать бизнес быстрее</p>
                     <div class="footer_social">
 						<?php if( have_rows('соц_сети', 'option') ): ?>
     						<?php while( have_rows('соц_сети', 'option') ): the_row(); ?>

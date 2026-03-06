@@ -9,34 +9,34 @@ if ( ! is_user_logged_in() ) {
 
 	
 $user_id = get_current_user_id();
-$date_group = get_field('data', 'user_' . $user_id);
+$date_group = get_field('data', 'user_' . $user_id) ?: [];
 	
-$group_age = get_field('user', 'user_' . $user_id);
-$age = $group_age['birthday'];
-$user_city = $group_age['city'];
+$group_age = get_field('user', 'user_' . $user_id) ?: [];
+$age = $group_age['birthday'] ?? '';
+$user_city = $group_age['city'] ?? '';
 
 	
-$formentor = $date_group['formentor'];
-$city = $date_group['city'];
+$formentor = $date_group['formentor'] ?? '';
+$city = $date_group['city'] ?? '';
 
-$found = $date_group['found'];
-$found_name = $date_group['found_name'];
+$found = $date_group['found'] ?? '';
+$found_name = $date_group['found_name'] ?? '';
 	
-$q1 = $date_group['question_1'];
-$q2 = $date_group['question_2'];
-$q3 = $date_group['question_3'];
-$q4 = $date_group['question_4'];
-$q5 = $date_group['question_5'];
-$q6 = $date_group['question_6'];
-$q7 = $date_group['question_7'];
-$q8 = $date_group['question_8'];
-$q9 = $date_group['question_9'];
-$q10 = $date_group['question_10'];
-$q11 = $date_group['question_11'];
-$q12 = $date_group['question_12'];
-$q13 = $date_group['question_13'];
-$q14 = $date_group['question_14'];
-$q15 = $date_group['question_15'];
+$q1 = $date_group['question_1'] ?? '';
+$q2 = $date_group['question_2'] ?? '';
+$q3 = $date_group['question_3'] ?? '';
+$q4 = $date_group['question_4'] ?? '';
+$q5 = $date_group['question_5'] ?? '';
+$q6 = $date_group['question_6'] ?? '';
+$q7 = $date_group['question_7'] ?? '';
+$q8 = $date_group['question_8'] ?? '';
+$q9 = $date_group['question_9'] ?? '';
+$q10 = $date_group['question_10'] ?? '';
+$q11 = $date_group['question_11'] ?? '';
+$q12 = $date_group['question_12'] ?? '';
+$q13 = $date_group['question_13'] ?? '';
+$q14 = $date_group['question_14'] ?? '';
+$q15 = $date_group['question_15'] ?? '';
 $sucsess =  0;
 
 	?>

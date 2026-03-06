@@ -1,3 +1,9 @@
+$(document).ready(function(){
+	$(".mobile_filter_button").click(function(){
+		$('.personal-sidebar').toggleClass('active');
+	})
+})
+
 document.addEventListener("DOMContentLoaded", function () {
   const steps = document.querySelectorAll(".contact-data-form-step");
   const nextBtn = document.querySelector(".next-btn-steps");

@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build artifacts
+dist/
+build/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Large media files
+*.mp4
+*.mov
+*.avi
+*.mkv
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment
+.env
+.env.local
